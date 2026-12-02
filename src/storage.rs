@@ -8,9 +8,9 @@ use anyhow::Context;
 /// Bunny Edge Storage credentials. Present wherever uploads happen: the
 /// pull-media host (syncing PDS originals) and the web app (masters).
 pub struct BunnyConfig {
-    pub(crate) endpoint: String,
-    pub(crate) zone: String,
-    pub(crate) access_key: String,
+    endpoint: String,
+    zone: String,
+    access_key: String,
 }
 
 impl BunnyConfig {
@@ -46,6 +46,15 @@ impl BunnyConfig {
 
     fn object_url(&self, key: &str) -> String {
         format!("{}/{}/{}", self.endpoint, self.zone, key)
+    }
+
+    /// `(endpoint, zone, access_key)`, test-only: lets tests outside this
+    /// module assert that store wiring lands each value in its own field
+    /// (the fields are too similar to trust) while the fields themselves
+    /// stay private.
+    #[cfg(test)]
+    pub(crate) fn parts(&self) -> (&str, &str, &str) {
+        (&self.endpoint, &self.zone, &self.access_key)
     }
 
     /// Upload one local file to the vault. Bunny types objects by file

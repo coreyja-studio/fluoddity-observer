@@ -229,7 +229,18 @@ impl OauthMode {
     /// setec; `PCG_PUBLIC_URL` and `PCG_OAUTH_CALLBACK_URL` are non-secret
     /// env literals and stay env-read.
     pub fn from_values(port: u16, key_b64: &str) -> anyhow::Result<Self> {
-        match std::env::var("PCG_PUBLIC_URL").ok() {
+        Self::from_parts(
+            port,
+            std::env::var("PCG_PUBLIC_URL").ok().as_deref(),
+            key_b64,
+        )
+    }
+
+    /// The pure core both key paths share: confidential when a public URL
+    /// is present (trailing slash trimmed), loopback otherwise. Takes the
+    /// URL as a parameter so the branch is testable without env vars.
+    fn from_parts(port: u16, public_url: Option<&str>, key_b64: &str) -> anyhow::Result<Self> {
+        match public_url {
             Some(public_url) => Ok(Self::Confidential {
                 public_url: public_url.trim_end_matches('/').to_string(),
                 private_key: parse_private_key(key_b64)?,
@@ -594,5 +605,27 @@ mod tests {
         assert!(mode.client_metadata_doc().is_none());
         assert!(mode.jwks().is_none());
         assert!(!mode.is_confidential());
+    }
+
+    #[test]
+    fn from_parts_is_confidential_with_a_trimmed_public_url() {
+        // The branch the setec path takes in prod (serve → from_values →
+        // here, with PCG_PUBLIC_URL from env): the URL is trimmed and the
+        // store's key parses.
+        let b64 = generate_private_key().unwrap();
+        let mode = OauthMode::from_parts(4601, Some("https://fluoddity.observer/"), &b64).unwrap();
+        match &mode {
+            OauthMode::Confidential { public_url, .. } => {
+                assert_eq!(public_url, "https://fluoddity.observer");
+            }
+            OauthMode::Loopback { .. } => panic!("expected the confidential branch"),
+        }
+    }
+
+    #[test]
+    fn from_parts_is_loopback_without_a_public_url() {
+        let b64 = generate_private_key().unwrap();
+        let mode = OauthMode::from_parts(4601, None, &b64).unwrap();
+        assert!(matches!(mode, OauthMode::Loopback { .. }));
     }
 }

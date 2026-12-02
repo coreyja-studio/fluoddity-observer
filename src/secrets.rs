@@ -303,56 +303,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn store_values_reach_each_config_constructor() {
-        let oauth_key = crate::auth::generate_private_key().unwrap();
-        let fake = FakeSetec::new(
-            REQUIRED
-                .into_iter()
-                .filter(|(name, _)| *name != OAUTH_PRIVATE_KEY)
-                .chain([
-                    (OAUTH_PRIVATE_KEY, oauth_key.as_bytes()),
-                    (
-                        MEDIA_BASE_URL,
-                        b"https://media.fluoddity.observer".as_slice(),
-                    ),
-                ]),
-        );
-        let (secrets, _refresher) = load(fake.store()).await.unwrap();
-
-        // Bot credentials (cron jobs + bot-once/bot-weekly).
-        let bot = crate::bot::BotConfig::from_values(
-            &required_value(&secrets.bot_handle).unwrap(),
-            &required_value(&secrets.bot_password).unwrap(),
-        );
-        assert_eq!(bot.handle, "gallery.bsky.social");
-        assert_eq!(bot.password, "setec-bot-password");
-
-        // Bunny vault (media subcommands + serve).
-        let bunny = crate::storage::BunnyConfig::from_values(
-            Some(&required_value(&secrets.bunny_storage_zone).unwrap()),
-            Some(&required_value(&secrets.bunny_storage_key).unwrap()),
-            Some(required_value(&secrets.bunny_storage_endpoint).unwrap()),
-        )
-        .unwrap();
-        assert_eq!(bunny.zone, "paperclips-vault");
-        assert_eq!(bunny.access_key, "setec-storage-key");
-        assert_eq!(bunny.endpoint, "https://storage.bunnycdn.com");
-
-        // Media base URL (serve).
-        assert_eq!(
-            crate::storage::media_base_from_value(
-                optional_value(secrets.media_base_url.as_ref()).as_deref()
-            )
-            .as_deref(),
-            Some("https://media.fluoddity.observer")
-        );
-
-        // OAuth private key (serve, via OauthMode::from_values's parser).
-        crate::auth::parse_private_key(&required_value(&secrets.oauth_private_key).unwrap())
-            .unwrap();
-    }
-
-    #[tokio::test]
     async fn store_values_are_trimmed_like_the_wrapper() {
         let fake = FakeSetec::new([
             (COOKIE_KEY, b"cookie-key-not-used-here".as_slice()),

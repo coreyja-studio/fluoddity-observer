@@ -39,8 +39,9 @@ Other subcommands: `ingest-once`, `harvest-once`, `pull-media`,
   tailnet transport); required ones fail startup when missing, and
   rotating a value needs a restart. Unset, the env path runs unchanged.
   After that cutover, `docker compose exec` one-offs (`bot-once` etc.)
-  join their own ephemeral tailnet node — verify by image tag, not by the
-  transient container hostname.
+  join their own ephemeral tailnet node; expect a transient `fluoddity-N`
+  node name — verify by its `tag:attic-fluoddity` Tailscale tag, not the
+  hostname.
 - **Vendored cja migrations** use `2026…` filenames while app migrations
   continue the `00NN_` sequence. SQLx applies later app versions out of order.
 - Env vars load through **mise** (`.mise.toml`); there is no `.env`.

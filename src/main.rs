@@ -1193,4 +1193,76 @@ mod tests {
         assert!(src.contains("video.bsky.app"));
         assert!(hls.is_some());
     }
+
+    #[tokio::test]
+    async fn store_secrets_reach_the_wiring_helpers() {
+        use cja_secret::FakeSetec;
+
+        // Distinct value per secret: the wiring below passes similar-typed
+        // arguments, so a swap compiles cleanly — these equality checks
+        // are what catch it.
+        let oauth_key = auth::generate_private_key().unwrap();
+        let fake = FakeSetec::new([
+            (
+                "attic/fluoddity/cookie-key",
+                b"cookie-key-not-used-here".as_slice(),
+            ),
+            (
+                "attic/fluoddity/database-url",
+                b"postgres://setec-db/paperclips_gallery".as_slice(),
+            ),
+            (
+                "attic/fluoddity/bot-handle",
+                b"gallery.bsky.social".as_slice(),
+            ),
+            (
+                "attic/fluoddity/bot-password",
+                b"setec-bot-password".as_slice(),
+            ),
+            (
+                "attic/fluoddity/bunny-storage-endpoint",
+                b"https://storage.bunnycdn.com/".as_slice(),
+            ),
+            (
+                "attic/fluoddity/bunny-storage-key",
+                b"setec-storage-key".as_slice(),
+            ),
+            (
+                "attic/fluoddity/bunny-storage-zone",
+                b"paperclips-vault".as_slice(),
+            ),
+            (
+                "attic/fluoddity/media-base-url",
+                b"https://media.fluoddity.observer".as_slice(),
+            ),
+            ("attic/fluoddity/oauth-private-key", oauth_key.as_bytes()),
+        ]);
+        let (app_secrets, _refresher) = secrets::load(fake.store()).await.unwrap();
+
+        // The helpers `serve` and the bot/media subcommands actually call —
+        // the production wiring, not a re-implementation of it.
+        let bot = bot_config_from_secrets(&app_secrets).unwrap();
+        assert_eq!(bot.handle, "gallery.bsky.social");
+        assert_eq!(bot.password, "setec-bot-password");
+
+        let bunny = bunny_from_secrets_or_env(Some(&app_secrets))
+            .unwrap()
+            .unwrap();
+        let (endpoint, zone, access_key) = bunny.parts();
+        assert_eq!(zone, "paperclips-vault");
+        assert_eq!(access_key, "setec-storage-key");
+        assert_eq!(endpoint, "https://storage.bunnycdn.com");
+
+        // Media base and the OAuth key flow through their production
+        // resolvers too (the OauthMode branches are tested in auth.rs).
+        assert_eq!(
+            storage::media_base_from_value(
+                secrets::optional_value(app_secrets.media_base_url.as_ref()).as_deref()
+            )
+            .as_deref(),
+            Some("https://media.fluoddity.observer")
+        );
+        auth::parse_private_key(&secrets::required_value(&app_secrets.oauth_private_key).unwrap())
+            .unwrap();
+    }
 }
