@@ -5,14 +5,16 @@ use std::time::Duration;
 
 use cja::cron::{CronRegistry, Worker};
 
-use crate::{AppState, bot, jobs};
+use crate::{AppState, jobs};
 
-pub fn registry() -> CronRegistry<AppState> {
+/// `bot_configured` comes from the boot-resolved bot credentials (setec or
+/// env): the mention/weekly crons only register when the bot can run.
+pub fn registry(bot_configured: bool) -> CronRegistry<AppState> {
     let poll_secs: u64 = std::env::var("PCG_POLL_SECS")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(300);
-    let bot_secs = bot::BotConfig::from_env().map(|_| {
+    let bot_secs = bot_configured.then(|| {
         std::env::var("PCG_BOT_POLL_SECS")
             .ok()
             .and_then(|v| v.parse().ok())

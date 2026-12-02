@@ -183,6 +183,21 @@ a Docker build and a `ready` aggregator. The attic workflow builds the image;
 Corey deploys via a separate infra image digest pin. When queries change, run
 SQLx CLI 0.9 `cargo sqlx prepare -- --all-targets` and commit `.sqlx`.
 
+### Secrets on attic
+
+When `SETEC_SERVER` is set (with `SETEC_TRANSPORT=tailnet` and the join
+variables), the app joins the tailnet in-process as its own ephemeral node
+under its lanyard workload identity and loads its nine `attic/fluoddity/*`
+secrets via `cja-secret` — no `setec-exec` wrapper. Required secrets fail
+startup when missing or empty; `media-base-url` is optional (absent keeps
+Bluesky-CDN serving). Values are trimmed like the old wrapper's `$(...)`
+and resolved once at boot: **rotating a setec value needs a restart** —
+the refresher is liveness, not live rotation. `EYES_*` is off the secret
+surface entirely (cja's eyes layer no-ops without its env IDs; the setec
+values become unused), and `POSTHOG_PROJECT_TOKEN` stays a Compose env
+literal. With `SETEC_SERVER` unset — local dev, tests, CI, and the
+env-launcher Compose until the cutover — the env path runs unchanged.
+
 ## License
 
 The code is licensed under [Apache-2.0](LICENSE).

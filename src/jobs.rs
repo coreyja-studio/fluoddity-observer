@@ -45,9 +45,10 @@ impl cja::jobs::Job<AppState> for ProcessMentions {
     const NAME: &'static str = "ProcessMentions";
 
     async fn run(&self, state: AppState) -> cja::Result<()> {
-        // Guarded here too in case the job was enqueued before the bot's
-        // credentials were removed.
-        let Some(cfg) = bot::BotConfig::from_env() else {
+        // The bot credentials are resolved at boot (setec or env) and ride
+        // on the state; guarded here in case the job was enqueued before
+        // the bot's credentials were removed.
+        let Some(cfg) = state.bot.clone() else {
             return Ok(());
         };
         let replied = bot::poll_once(&state.pool, &http_client()?, &state.threads, &cfg)
@@ -70,7 +71,7 @@ impl cja::jobs::Job<AppState> for WeeklyWrapup {
     const NAME: &'static str = "WeeklyWrapup";
 
     async fn run(&self, state: AppState) -> cja::Result<()> {
-        let Some(cfg) = bot::BotConfig::from_env() else {
+        let Some(cfg) = state.bot.clone() else {
             return Ok(());
         };
         let dry_run = std::env::var("PCG_BOT_DRY_RUN").is_ok();
@@ -164,9 +165,11 @@ mod tests {
             oauth_mode: Arc::new(mode),
             threads: Arc::new(crate::threads::ThreadFetcher::new(http)),
             cookie_key: cja::server::cookies::CookieKey::generate(),
+            bot: None,
         };
-        // With no bot credentials, ProcessMentions completes without a network call.
-        assert!(crate::bot::BotConfig::from_env().is_none());
+        // With no bot credentials, ProcessMentions completes without a
+        // network call.
+        assert!(state.bot.is_none());
         ProcessMentions
             .enqueue(state.clone(), "scratch worker claim".into(), None)
             .await

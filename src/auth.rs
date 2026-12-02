@@ -213,21 +213,35 @@ impl OauthMode {
     /// Confidential when PCG_PUBLIC_URL and PCG_OAUTH_PRIVATE_KEY are both
     /// set; loopback otherwise.
     pub fn from_env(port: u16) -> anyhow::Result<Self> {
-        let public_url = std::env::var("PCG_PUBLIC_URL").ok();
-        let key_b64 = std::env::var("PCG_OAUTH_PRIVATE_KEY").ok();
-        match (public_url, key_b64) {
-            (Some(public_url), Some(key_b64)) => Ok(Self::Confidential {
+        match std::env::var("PCG_OAUTH_PRIVATE_KEY").ok() {
+            Some(key_b64) => Self::from_values(port, &key_b64),
+            None => match std::env::var("PCG_PUBLIC_URL").ok() {
+                Some(_) => anyhow::bail!(
+                    "PCG_PUBLIC_URL is set but PCG_OAUTH_PRIVATE_KEY is not — \
+                     generate one with `paperclips-gallery gen-oauth-key`"
+                ),
+                None => Ok(Self::loopback(port)),
+            },
+        }
+    }
+
+    /// Value sibling of [`Self::from_env`]: the private key comes from
+    /// setec; `PCG_PUBLIC_URL` and `PCG_OAUTH_CALLBACK_URL` are non-secret
+    /// env literals and stay env-read.
+    pub fn from_values(port: u16, key_b64: &str) -> anyhow::Result<Self> {
+        match std::env::var("PCG_PUBLIC_URL").ok() {
+            Some(public_url) => Ok(Self::Confidential {
                 public_url: public_url.trim_end_matches('/').to_string(),
-                private_key: parse_private_key(&key_b64)?,
+                private_key: parse_private_key(key_b64)?,
             }),
-            (Some(_), None) => anyhow::bail!(
-                "PCG_PUBLIC_URL is set but PCG_OAUTH_PRIVATE_KEY is not — \
-                 generate one with `paperclips-gallery gen-oauth-key`"
-            ),
-            _ => Ok(Self::Loopback {
-                callback_url: std::env::var("PCG_OAUTH_CALLBACK_URL")
-                    .unwrap_or_else(|_| format!("http://127.0.0.1:{port}/admin/oauth/callback")),
-            }),
+            None => Ok(Self::loopback(port)),
+        }
+    }
+
+    fn loopback(port: u16) -> Self {
+        Self::Loopback {
+            callback_url: std::env::var("PCG_OAUTH_CALLBACK_URL")
+                .unwrap_or_else(|_| format!("http://127.0.0.1:{port}/admin/oauth/callback")),
         }
     }
 

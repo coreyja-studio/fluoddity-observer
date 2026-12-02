@@ -8,9 +8,9 @@ use anyhow::Context;
 /// Bunny Edge Storage credentials. Present wherever uploads happen: the
 /// pull-media host (syncing PDS originals) and the web app (masters).
 pub struct BunnyConfig {
-    endpoint: String,
-    zone: String,
-    access_key: String,
+    pub(crate) endpoint: String,
+    pub(crate) zone: String,
+    pub(crate) access_key: String,
 }
 
 impl BunnyConfig {
@@ -19,14 +19,28 @@ impl BunnyConfig {
     /// PCG_BUNNY_STORAGE_ENDPOINT for a non-default storage region.
     /// `None` disables the vault entirely — everything falls back.
     pub fn from_env() -> Option<Self> {
-        let zone = std::env::var("PCG_BUNNY_STORAGE_ZONE").ok()?;
-        let access_key = std::env::var("PCG_BUNNY_STORAGE_KEY").ok()?;
-        let endpoint = std::env::var("PCG_BUNNY_STORAGE_ENDPOINT")
-            .unwrap_or_else(|_| "https://storage.bunnycdn.com".to_string());
+        Self::from_values(
+            std::env::var("PCG_BUNNY_STORAGE_ZONE").ok().as_deref(),
+            std::env::var("PCG_BUNNY_STORAGE_KEY").ok().as_deref(),
+            std::env::var("PCG_BUNNY_STORAGE_ENDPOINT").ok(),
+        )
+    }
+
+    /// Build from already-resolved values (env or setec). `None` zone or
+    /// key disables the vault, like `from_env`; a missing endpoint uses
+    /// the default storage region.
+    pub fn from_values(
+        zone: Option<&str>,
+        key: Option<&str>,
+        endpoint: Option<String>,
+    ) -> Option<Self> {
+        let zone = zone?;
+        let access_key = key?;
+        let endpoint = endpoint.unwrap_or_else(|| "https://storage.bunnycdn.com".to_string());
         Some(Self {
             endpoint: endpoint.trim_end_matches('/').to_string(),
-            zone,
-            access_key,
+            zone: zone.to_owned(),
+            access_key: access_key.to_owned(),
         })
     }
 
@@ -67,9 +81,13 @@ impl BunnyConfig {
 /// (e.g. https://media.fluoddity.observer). `None` means the site keeps
 /// serving from the Bluesky CDN even if keys are recorded.
 pub fn media_base_from_env() -> Option<String> {
-    std::env::var("PCG_MEDIA_BASE_URL")
-        .ok()
-        .map(|u| u.trim_end_matches('/').to_string())
+    media_base_from_value(std::env::var("PCG_MEDIA_BASE_URL").ok().as_deref())
+}
+
+/// Build the pull-zone base from an already-resolved value (env or setec);
+/// `None` means Bluesky-CDN-only serving.
+pub fn media_base_from_value(value: Option<&str>) -> Option<String> {
+    value.map(|u| u.trim_end_matches('/').to_string())
 }
 
 /// Vault key for a PDS-pulled original, mirroring the archive filename
@@ -101,5 +119,35 @@ mod tests {
     #[test]
     fn master_keys_are_one_slot_per_specimen() {
         assert_eq!(master_key("3mabc", "mp4"), "masters/3mabc.mp4");
+    }
+
+    #[test]
+    fn from_values_builds_the_vault_and_keeps_its_disable_semantics() {
+        let bunny = BunnyConfig::from_values(
+            Some("paperclips-vault"),
+            Some("setec-storage-key"),
+            Some("https://storage.bunnycdn.com/".to_string()),
+        )
+        .unwrap();
+        assert_eq!(bunny.endpoint, "https://storage.bunnycdn.com");
+        assert_eq!(bunny.zone, "paperclips-vault");
+        assert_eq!(bunny.access_key, "setec-storage-key");
+
+        // Missing endpoint falls back to the default region.
+        let bunny = BunnyConfig::from_values(Some("z"), Some("k"), None).unwrap();
+        assert_eq!(bunny.endpoint, "https://storage.bunnycdn.com");
+
+        // Either credential alone disables the vault, like `from_env`.
+        assert!(BunnyConfig::from_values(None, Some("k"), None).is_none());
+        assert!(BunnyConfig::from_values(Some("z"), None, None).is_none());
+    }
+
+    #[test]
+    fn media_base_trims_its_trailing_slash() {
+        assert_eq!(
+            media_base_from_value(Some("https://media.fluoddity.observer/")).as_deref(),
+            Some("https://media.fluoddity.observer")
+        );
+        assert_eq!(media_base_from_value(None), None);
     }
 }

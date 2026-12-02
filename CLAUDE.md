@@ -34,6 +34,13 @@ Other subcommands: `ingest-once`, `harvest-once`, `pull-media`,
 - **Production runs on attic** as the `fluoddity` Compose service. The
   `.github/workflows/attic.yml` build and separate infra image digest pin
   control deployment. PR titles must be conventional commits.
+- **Setec vs env launcher**: with `SETEC_SERVER` set, all nine
+  `attic/fluoddity/*` secrets load in-process at boot (`cja-secret`,
+  tailnet transport); required ones fail startup when missing, and
+  rotating a value needs a restart. Unset, the env path runs unchanged.
+  After that cutover, `docker compose exec` one-offs (`bot-once` etc.)
+  join their own ephemeral tailnet node — verify by image tag, not by the
+  transient container hostname.
 - **Vendored cja migrations** use `2026…` filenames while app migrations
   continue the `00NN_` sequence. SQLx applies later app versions out of order.
 - Env vars load through **mise** (`.mise.toml`); there is no `.env`.

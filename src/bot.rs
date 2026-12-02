@@ -36,12 +36,19 @@ impl BotConfig {
     pub fn from_env() -> Option<Self> {
         let handle = std::env::var("PCG_BOT_HANDLE").ok()?;
         let password = std::env::var("PCG_BOT_PASSWORD").ok()?;
-        Some(Self {
-            handle,
-            password,
+        Some(Self::from_values(&handle, &password))
+    }
+
+    /// Build from already-resolved credentials (env or setec).
+    /// `PCG_BOT_PDS` and `PCG_PUBLIC_URL` are non-secret env and stay
+    /// env-read either way.
+    pub fn from_values(handle: &str, password: &str) -> Self {
+        Self {
+            handle: handle.to_owned(),
+            password: password.to_owned(),
             pds: std::env::var("PCG_BOT_PDS").unwrap_or_else(|_| "https://bsky.social".to_string()),
             public_url: public_url(),
-        })
+        }
     }
 }
 

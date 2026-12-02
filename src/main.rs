@@ -16,6 +16,7 @@ mod ingest;
 mod jobs;
 mod margin_notes;
 mod observability;
+mod secrets;
 mod storage;
 mod suggestions;
 mod threads;
@@ -54,6 +55,10 @@ pub struct AppState {
     /// Vault upload credentials — the masters upload needs them; serving
     /// doesn't.
     pub bunny: Option<StdArc<storage::BunnyConfig>>,
+    /// Bot credentials, resolved once at boot (setec or env). `None` means
+    /// the mention/weekly jobs and crons are disabled. The job handlers
+    /// read it from here, not from env at execution time.
+    pub bot: Option<StdArc<bot::BotConfig>>,
     pub http: reqwest::Client,
     pub oauth: StdArc<auth::AtriumOAuthClient>,
     pub oauth_mode: StdArc<auth::OauthMode>,
@@ -273,22 +278,33 @@ async fn main() -> anyhow::Result<()> {
 }
 
 async fn run_command() -> anyhow::Result<()> {
-    let database_url = std::env::var("DATABASE_URL")
-        .map_err(|_| anyhow::anyhow!("DATABASE_URL must be set (see .mise.toml)"))?;
+    // Secrets load after tracing init, under the real subscriber: when
+    // SETEC_SERVER is set they come from the store (the env path runs
+    // byte-for-byte unchanged when it is unset).
+    let (values, refresher) = match secrets::load_from_env().await.map_err(to_anyhow)? {
+        Some((secrets, refresher)) => (Some(secrets), Some(refresher)),
+        None => (None, None),
+    };
+    let database_url = match &values {
+        Some(secrets) => secrets::required_value(&secrets.database_url).map_err(to_anyhow)?,
+        None => std::env::var("DATABASE_URL")
+            .map_err(|_| anyhow::anyhow!("DATABASE_URL must be set (see .mise.toml)"))?,
+    };
     let pool = PgPool::connect(&database_url).await?;
     sqlx::migrate!().run(&pool).await?;
 
+    let values = values.as_ref();
     match std::env::args().nth(1).as_deref() {
-        None | Some("serve") => serve(pool).await,
+        None | Some("serve") => serve(pool, values, refresher).await,
         Some("import") => import(pool).await,
         Some("ingest-once") => ingest_once(pool).await,
-        Some("pull-media") => pull_media(pool).await,
+        Some("pull-media") => pull_media(pool, values).await,
         Some("refresh-notes") => refresh_notes(pool).await,
         Some("harvest-once") => harvest_once(pool).await,
         Some("classify-dimensions") => classify_dimensions(pool).await,
-        Some("gen-posters") => gen_posters(pool).await,
-        Some("bot-once") => bot_once(pool).await,
-        Some("bot-weekly") => bot_weekly(pool).await,
+        Some("gen-posters") => gen_posters(pool, values).await,
+        Some("bot-once") => bot_once(pool, values).await,
+        Some("bot-weekly") => bot_weekly(pool, values).await,
         Some(other) => anyhow::bail!(
             "unknown subcommand {other:?} — expected `serve`, `import`, `ingest-once`, `pull-media`, `refresh-notes`, `harvest-once`, `classify-dimensions`, `gen-posters`, `bot-once`, `bot-weekly`, or `gen-oauth-key`"
         ),
@@ -308,11 +324,11 @@ async fn ingest_once(pool: PgPool) -> anyhow::Result<()> {
 /// Cold storage: download original blobs the local archive is missing
 /// (live-ingested specimens) from the artist's PDS. Run where the media
 /// dir lives; the attic container has no mounted media volume.
-async fn pull_media(pool: PgPool) -> anyhow::Result<()> {
+async fn pull_media(pool: PgPool, secrets: Option<&secrets::AppSecrets>) -> anyhow::Result<()> {
     let client = reqwest::Client::builder()
         .user_agent("paperclips-gallery/0.1 (fluoddity field guide)")
         .build()?;
-    let bunny = storage::BunnyConfig::from_env();
+    let bunny = bunny_from_secrets_or_env(secrets)?;
     if bunny.is_none() {
         tracing::info!("vault sync disabled — PCG_BUNNY_STORAGE_ZONE/KEY unset");
     }
@@ -360,18 +376,18 @@ async fn classify_dimensions(pool: PgPool) -> anyhow::Result<()> {
 /// and records the key. Run on the local VM (where ffmpeg + media files live).
 /// Pass `--force` to regenerate all posters (default: only specimens without
 /// og_poster_key).
-async fn gen_posters(pool: PgPool) -> anyhow::Result<()> {
+async fn gen_posters(pool: PgPool, secrets: Option<&secrets::AppSecrets>) -> anyhow::Result<()> {
     let force = std::env::args().any(|a| a == "--force" || a == "-f");
     let media_dir = media_dir();
     let og_dir = format!("{media_dir}/og");
     tokio::fs::create_dir_all(&og_dir).await?;
 
     // Bunny vault: file uploads use the zone-scoped password (NOT the account
-    // API key). BunnyConfig::from_env() reads PCG_BUNNY_STORAGE_ZONE/KEY.
+    // API key). BunnyConfig reads setec values or PCG_BUNNY_STORAGE_ZONE/KEY.
     let client = reqwest::Client::builder()
         .user_agent("paperclips-gallery/0.1 (fluoddity field guide)")
         .build()?;
-    let bunny = storage::BunnyConfig::from_env();
+    let bunny = bunny_from_secrets_or_env(secrets)?;
     if bunny.is_none() {
         tracing::info!("vault upload disabled — PCG_BUNNY_STORAGE_ZONE/KEY unset");
     }
@@ -553,9 +569,8 @@ async fn refresh_notes(pool: PgPool) -> anyhow::Result<()> {
 }
 
 /// One manual bot poll — answer pending mentions and exit.
-async fn bot_once(pool: PgPool) -> anyhow::Result<()> {
-    let cfg = bot::BotConfig::from_env()
-        .ok_or_else(|| anyhow::anyhow!("PCG_BOT_HANDLE and PCG_BOT_PASSWORD must be set"))?;
+async fn bot_once(pool: PgPool, secrets: Option<&secrets::AppSecrets>) -> anyhow::Result<()> {
+    let cfg = bot_config_from_secrets_or_env(secrets)?;
     let client = reqwest::Client::builder()
         .user_agent("paperclips-gallery-bot/0.1 (fluoddity field guide)")
         .build()?;
@@ -567,18 +582,24 @@ async fn bot_once(pool: PgPool) -> anyhow::Result<()> {
 
 /// One manual weekly wrap-up check. PCG_BOT_DRY_RUN=1 composes and logs
 /// without posting (and works without bot credentials).
-async fn bot_weekly(pool: PgPool) -> anyhow::Result<()> {
+async fn bot_weekly(pool: PgPool, secrets: Option<&secrets::AppSecrets>) -> anyhow::Result<()> {
     let dry_run = std::env::var("PCG_BOT_DRY_RUN").is_ok();
-    let cfg = if dry_run {
-        bot::BotConfig::from_env().unwrap_or_else(|| bot::BotConfig {
-            handle: String::new(),
-            password: String::new(),
-            pds: "https://bsky.social".to_string(),
-            public_url: bot::public_url(),
-        })
-    } else {
-        bot::BotConfig::from_env()
-            .ok_or_else(|| anyhow::anyhow!("PCG_BOT_HANDLE and PCG_BOT_PASSWORD must be set"))?
+    let cfg = match secrets {
+        Some(secrets) => bot_config_from_secrets(secrets)?,
+        None => {
+            if dry_run {
+                bot::BotConfig::from_env().unwrap_or_else(|| bot::BotConfig {
+                    handle: String::new(),
+                    password: String::new(),
+                    pds: "https://bsky.social".to_string(),
+                    public_url: bot::public_url(),
+                })
+            } else {
+                bot::BotConfig::from_env().ok_or_else(|| {
+                    anyhow::anyhow!("PCG_BOT_HANDLE and PCG_BOT_PASSWORD must be set")
+                })?
+            }
+        }
     };
     let client = reqwest::Client::builder()
         .user_agent("paperclips-gallery-bot/0.1 (fluoddity field guide)")
@@ -590,7 +611,54 @@ async fn bot_weekly(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn serve(pool: PgPool) -> anyhow::Result<()> {
+/// Bot credentials from setec (all required in the store path).
+/// `PCG_BOT_PDS` and `PCG_PUBLIC_URL` stay env-read either way.
+fn bot_config_from_secrets(secrets: &secrets::AppSecrets) -> anyhow::Result<bot::BotConfig> {
+    Ok(bot::BotConfig::from_values(
+        &secrets::required_value(&secrets.bot_handle).map_err(to_anyhow)?,
+        &secrets::required_value(&secrets.bot_password).map_err(to_anyhow)?,
+    ))
+}
+
+/// Bot credentials from setec, or from env with the subcommands' missing-
+/// credentials error (the store path always has them).
+fn bot_config_from_secrets_or_env(
+    secrets: Option<&secrets::AppSecrets>,
+) -> anyhow::Result<bot::BotConfig> {
+    match secrets {
+        Some(secrets) => bot_config_from_secrets(secrets),
+        None => bot::BotConfig::from_env()
+            .ok_or_else(|| anyhow::anyhow!("PCG_BOT_HANDLE and PCG_BOT_PASSWORD must be set")),
+    }
+}
+
+/// Vault credentials from setec (required in the store path), or from env
+/// with `from_env`'s vault-disabled semantics.
+fn bunny_from_secrets_or_env(
+    secrets: Option<&secrets::AppSecrets>,
+) -> anyhow::Result<Option<storage::BunnyConfig>> {
+    let bunny = match secrets {
+        Some(secrets) => {
+            let zone = secrets::required_value(&secrets.bunny_storage_zone).map_err(to_anyhow)?;
+            let key = secrets::required_value(&secrets.bunny_storage_key).map_err(to_anyhow)?;
+            let endpoint =
+                secrets::required_value(&secrets.bunny_storage_endpoint).map_err(to_anyhow)?;
+            storage::BunnyConfig::from_values(
+                Some(zone.as_str()),
+                Some(key.as_str()),
+                Some(endpoint),
+            )
+        }
+        None => storage::BunnyConfig::from_env(),
+    };
+    Ok(bunny)
+}
+
+async fn serve(
+    pool: PgPool,
+    secrets: Option<&secrets::AppSecrets>,
+    refresher: Option<secrets::Refresher>,
+) -> anyhow::Result<()> {
     let media_mode = match std::env::var("PCG_MEDIA_MODE").as_deref() {
         Ok("cdn") => MediaMode::Cdn,
         _ => MediaMode::Local,
@@ -609,7 +677,13 @@ async fn serve(pool: PgPool) -> anyhow::Result<()> {
     );
 
     auth::seed_curators(&pool).await?;
-    let oauth_mode = auth::OauthMode::from_env(port)?;
+    let oauth_mode = match secrets {
+        Some(secrets) => auth::OauthMode::from_values(
+            port,
+            &secrets::required_value(&secrets.oauth_private_key).map_err(to_anyhow)?,
+        )?,
+        None => auth::OauthMode::from_env(port)?,
+    };
     tracing::info!(
         confidential = oauth_mode.is_confidential(),
         "oauth client mode"
@@ -619,8 +693,18 @@ async fn serve(pool: PgPool) -> anyhow::Result<()> {
     let http = reqwest::Client::builder()
         .user_agent("paperclips-gallery/0.1 (fluoddity field guide)")
         .build()?;
-    let media_base = storage::media_base_from_env();
-    let bunny = storage::BunnyConfig::from_env().map(StdArc::new);
+    let media_base = match secrets {
+        Some(secrets) => storage::media_base_from_value(
+            secrets::optional_value(secrets.media_base_url.as_ref()).as_deref(),
+        ),
+        None => storage::media_base_from_env(),
+    };
+    let bunny = bunny_from_secrets_or_env(secrets)?.map(StdArc::new);
+    let bot = match secrets {
+        Some(secrets) => Some(StdArc::new(bot_config_from_secrets(secrets)?)),
+        None => bot::BotConfig::from_env().map(StdArc::new),
+    };
+    let bot_configured = bot.is_some();
     tracing::info!(
         media_base = media_base.as_deref().unwrap_or("(bluesky cdn only)"),
         vault_uploads = bunny.is_some(),
@@ -632,19 +716,27 @@ async fn serve(pool: PgPool) -> anyhow::Result<()> {
         media_base,
         public_url: std::env::var("PCG_PUBLIC_URL").ok(),
         bunny,
+        bot,
         http: http.clone(),
         oauth: StdArc::new(oauth),
         oauth_mode: StdArc::new(oauth_mode),
         threads: StdArc::new(threads::ThreadFetcher::new(http)),
-        cookie_key: cja::server::cookies::CookieKey::from_env_or_generate()
-            .map_err(|e| anyhow::anyhow!("cookie key: {e}"))?,
+        cookie_key: match secrets {
+            // Store path: construct directly — a malformed value fails
+            // boot, and there is never a silent generate() fallback.
+            Some(secrets) => {
+                secrets::cookie_key_from_value(&secrets.cookie_key.current()).map_err(to_anyhow)?
+            }
+            None => cja::server::cookies::CookieKey::from_env_or_generate()
+                .map_err(|e| anyhow::anyhow!("cookie key: {e}"))?,
+        },
     };
 
     // cja background workers: the job worker drains the durable queue, the
     // cron worker enqueues on schedule (ingest, bot mentions, weekly
     // wrap-up — see cron.rs). Build the cron registry once so we can also
     // describe it to the Eyes boot manifest below.
-    let cron_registry = cron::registry();
+    let cron_registry = cron::registry(bot_configured);
 
     // Report our job + cron surface area to the Eyes observatory. No-op
     // unless EYES_ORG_ID / EYES_APP_ID are set in the environment.
@@ -691,6 +783,13 @@ async fn serve(pool: PgPool) -> anyhow::Result<()> {
     // telemetry flush must fit the attic Compose stop grace period.
     let mut supervisor = Supervisor::new(ShutdownBudget::from_env()).map_err(to_anyhow)?;
     let shutdown = supervisor.shutdown_token();
+
+    // Liveness, not live rotation: values are resolved once at boot, and a
+    // sustained total refresh outage ends the process so the platform
+    // restarts it and it rejoins the tailnet.
+    if let Some(refresher) = refresher {
+        supervisor.spawn("secret-refresh", refresher.run(supervisor.shutdown_token()));
+    }
 
     supervisor.spawn(
         "jobs",
