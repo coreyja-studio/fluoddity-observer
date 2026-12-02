@@ -15,7 +15,8 @@ atrium-xrpc = "0.12"
 axum = { version = "0.8", features = ["multipart"] }
 axum-extra = { version = "0.10", features = ["cookie", "form"] }
 base64 = "0.22"
-cja = { git = "https://github.com/coreyja/cja", rev = "53b5154c7c10c86dce0a46689d3f89a793b78c20" }
+cja = { git = "https://github.com/coreyja/cja", rev = "562bc836b0e8b0531742477b5fecb02bfe1e743f" }
+cja-secret = { git = "https://github.com/coreyja/cja", rev = "562bc836b0e8b0531742477b5fecb02bfe1e743f", features = ["tailnet"] }
 elliptic-curve = { version = "0.13", features = ["jwk", "pem", "std"] }
 jose-jwk = "0.1"
 maud = { version = "0.27", features = ["axum"] }
@@ -28,6 +29,7 @@ sha2 = "0.10"
 sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "postgres", "migrate", "macros", "sqlx-toml"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "fs", "io-util"] }
 tokio-util = { version = "0.7", features = ["io"] }
+tower-cookies = { version = "0.11", features = ["signed", "private"] }
 tower-http = { version = "0.6", features = ["fs", "trace"] }
 tracing = "0.1"
 uuid = { version = "1", features = ["v4"] }
@@ -35,4 +37,5 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 futures-util = { version = "0.3.32", default-features = false }
 
 [dev-dependencies]
+cja-secret = { git = "https://github.com/coreyja/cja", rev = "562bc836b0e8b0531742477b5fecb02bfe1e743f", features = ["testing"] }
 tower = { version = "0.5", features = ["util"] }
