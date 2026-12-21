@@ -9,6 +9,10 @@ to the artist. `docs/architecture.md` maps the system.
 
 ```bash
 createdb paperclips_gallery      # once; .mise.toml supplies DATABASE_URL
+# PostgreSQL 17. On an existing dev DB boot once with cargo run before using the CLI.
+cargo install --locked --git https://github.com/coreyja/cja --rev 4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07 cja-cli
+cja migrate run           # fresh databases and CI
+cja migrate status        # expect pending 0 and schema contract OK
 cargo run -- import              # seed from metadata.jsonl + catalog.json (idempotent)
 cargo run                        # serve on :4601 (migrations run on boot)
 cargo test                       # NEEDS a live DATABASE_URL — see gotchas
@@ -28,9 +32,7 @@ Other subcommands: `ingest-once`, `harvest-once`, `pull-media`,
 - **`cargo sqlx prepare` must be run with `-- --all-targets`**, or it silently
   drops query metadata used only by tests. If prepare output looks wrong,
   `cargo clean -p cja` first — stale dep artifacts confuse it.
-- **Migration numbering**: check the highest version applied on PROD
-  (`_sqlx_migrations`), not just the files here — two same-day PRs have
-  collided before. Duplicate versions break the live DB after merge, not CI.
+- **Migration numbering** — Check main and the deployed ledger for collisions before adding the next gallery `00NN_` version. Keep v8 retired.
 - **Production runs on attic** as the `fluoddity` Compose service. The
   `.github/workflows/attic.yml` build and separate infra image digest pin
   control deployment. PR titles must be conventional commits.
@@ -42,8 +44,7 @@ Other subcommands: `ingest-once`, `harvest-once`, `pull-media`,
   join their own ephemeral tailnet node; expect a transient `fluoddity-N`
   node name — verify by its `tag:attic-fluoddity` Tailscale tag, not the
   hostname.
-- **Vendored cja migrations** use `2026…` filenames while app migrations
-  continue the `00NN_` sequence. SQLx applies later app versions out of order.
+- **Framework migrations** come from pinned cja. Boot and SQLx tests run the adoption check before the combined migrator. Keep the CI CLI pin in sync.
 - Env vars load through **mise** (`.mise.toml`); there is no `.env`.
 
 ## Invariants — do not break these

@@ -1,0 +1,204 @@
+{
+  "1": [
+    [],
+    [
+      "[\"public\", \"families\", \"r\", \"p\"]",
+      "[\"public\", \"family_members\", \"r\", \"p\"]",
+      "[\"public\", \"gallery_meta\", \"r\", \"p\"]",
+      "[\"public\", \"margin_notes\", \"r\", \"p\"]",
+      "[\"public\", \"room_specimens\", \"r\", \"p\"]",
+      "[\"public\", \"rooms\", \"r\", \"p\"]",
+      "[\"public\", \"specimens\", \"r\", \"p\"]"
+    ]
+  ],
+  "2": [
+    [],
+    [
+      "[\"public\", \"admin_sessions\", \"r\", \"p\"]",
+      "[\"public\", \"curators\", \"r\", \"p\"]",
+      "[\"public\", \"oauth_sessions\", \"r\", \"p\"]",
+      "[\"public\", \"oauth_states\", \"r\", \"p\"]"
+    ]
+  ],
+  "3": [
+    [],
+    [
+      "[\"public\", \"guest_rooms\", \"r\", \"p\"]"
+    ]
+  ],
+  "4": [
+    [
+      "[\"public\", \"guest_rooms\", \"r\", \"p\"]",
+      "[\"public\", \"room_specimens\", \"r\", \"p\"]",
+      "[\"public\", \"rooms\", \"r\", \"p\"]"
+    ],
+    [
+      "[\"public\", \"thread_rooms\", \"r\", \"p\"]"
+    ]
+  ],
+  "5": [
+    [
+      "[\"public\", \"families\", \"r\", \"p\"]",
+      "[\"public\", \"family_members\", \"r\", \"p\"]"
+    ],
+    [
+      "[\"public\", \"specimen_tags\", \"r\", \"p\"]"
+    ]
+  ],
+  "6": [
+    [],
+    [
+      "[\"public\", \"bot_replies\", \"r\", \"p\"]"
+    ]
+  ],
+  "7": [
+    [],
+    [
+      "[\"public\", \"bot_weekly\", \"r\", \"p\"]"
+    ]
+  ],
+  "9": [
+    [],
+    []
+  ],
+  "10": [
+    [],
+    [
+      "[\"public\", \"specimen_images\", \"r\", \"p\"]"
+    ]
+  ],
+  "11": [
+    [],
+    [
+      "[\"public\", \"tag_suggestions\", \"r\", \"p\"]"
+    ]
+  ],
+  "12": [
+    [],
+    [
+      "[\"public\", \"room_suggestions\", \"r\", \"p\"]"
+    ]
+  ],
+  "13": [
+    [],
+    []
+  ],
+  "14": [
+    [],
+    []
+  ],
+  "15": [
+    [],
+    []
+  ],
+  "20231210151519": [
+    [],
+    [
+      "[\"jobs\", \"column\", \"context\", \"text\", -1, \"\", \"\", true, \"\\\"default\\\"\", null]",
+      "[\"jobs\", \"column\", \"created_at\", \"timestamp with time zone\", -1, \"\", \"\", true, \"-\", \"now()\"]",
+      "[\"jobs\", \"column\", \"job_id\", \"uuid\", -1, \"\", \"\", true, \"-\", null]",
+      "[\"jobs\", \"column\", \"locked_at\", \"timestamp with time zone\", -1, \"\", \"\", false, \"-\", null]",
+      "[\"jobs\", \"column\", \"locked_by\", \"text\", -1, \"\", \"\", false, \"\\\"default\\\"\", null]",
+      "[\"jobs\", \"column\", \"name\", \"text\", -1, \"\", \"\", true, \"\\\"default\\\"\", null]",
+      "[\"jobs\", \"column\", \"payload\", \"jsonb\", -1, \"\", \"\", true, \"-\", null]",
+      "[\"jobs\", \"column\", \"priority\", \"integer\", -1, \"\", \"\", true, \"-\", null]",
+      "[\"jobs\", \"column\", \"run_at\", \"timestamp with time zone\", -1, \"\", \"\", true, \"-\", \"now()\"]",
+      "[\"jobs\", \"constraint\", \"jobs_pkey\", \"PRIMARY KEY (job_id)\", true]",
+      "[\"jobs\", \"index\", \"CREATE UNIQUE INDEX jobs_pkey ON public.jobs USING btree (job_id)\", true, true, true, true]",
+      "[\"public\", \"jobs\", \"r\", \"p\"]"
+    ]
+  ],
+  "20240228040146": [
+    [],
+    [
+      "[\"crons\", \"column\", \"created_at\", \"timestamp with time zone\", -1, \"\", \"\", true, \"-\", null]",
+      "[\"crons\", \"column\", \"cron_id\", \"uuid\", -1, \"\", \"\", true, \"-\", null]",
+      "[\"crons\", \"column\", \"last_run_at\", \"timestamp with time zone\", -1, \"\", \"\", true, \"-\", null]",
+      "[\"crons\", \"column\", \"name\", \"text\", -1, \"\", \"\", true, \"\\\"default\\\"\", null]",
+      "[\"crons\", \"column\", \"updated_at\", \"timestamp with time zone\", -1, \"\", \"\", true, \"-\", null]",
+      "[\"crons\", \"constraint\", \"crons_pkey\", \"PRIMARY KEY (cron_id)\", true]",
+      "[\"crons\", \"index\", \"CREATE UNIQUE INDEX crons_pkey ON public.crons USING btree (cron_id)\", true, true, true, true]",
+      "[\"crons\", \"index\", \"CREATE UNIQUE INDEX idx_crons_name ON public.crons USING btree (name)\", true, true, true, false]",
+      "[\"public\", \"crons\", \"r\", \"p\"]"
+    ]
+  ],
+  "20250413182934": [
+    [],
+    [
+      "[\"public\", \"sessions\", \"r\", \"p\"]",
+      "[\"sessions\", \"column\", \"created_at\", \"timestamp with time zone\", -1, \"\", \"\", true, \"-\", \"CURRENT_TIMESTAMP\"]",
+      "[\"sessions\", \"column\", \"session_id\", \"uuid\", -1, \"\", \"\", true, \"-\", \"gen_random_uuid()\"]",
+      "[\"sessions\", \"column\", \"updated_at\", \"timestamp with time zone\", -1, \"\", \"\", true, \"-\", \"CURRENT_TIMESTAMP\"]",
+      "[\"sessions\", \"constraint\", \"sessions_pkey\", \"PRIMARY KEY (session_id)\", true]",
+      "[\"sessions\", \"function\", \"CREATE OR REPLACE FUNCTION public.update_updated_at_column()\\n RETURNS trigger\\n LANGUAGE plpgsql\\nAS $function$\\nBEGIN\\n   NEW.updated_at = NOW();\\n   RETURN NEW;\\nEND;\\n$function$\\n\"]",
+      "[\"sessions\", \"index\", \"CREATE UNIQUE INDEX sessions_pkey ON public.sessions USING btree (session_id)\", true, true, true, true]",
+      "[\"sessions\", \"trigger\", \"CREATE TRIGGER update_sessions_updated_at BEFORE UPDATE ON public.sessions FOR EACH ROW EXECUTE FUNCTION update_updated_at_column()\", \"O\"]"
+    ]
+  ],
+  "20251109000000": [
+    [],
+    [
+      "[\"jobs\", \"column\", \"error_count\", \"integer\", -1, \"\", \"\", true, \"-\", \"0\"]",
+      "[\"jobs\", \"column\", \"last_error_message\", \"text\", -1, \"\", \"\", false, \"\\\"default\\\"\", null]",
+      "[\"jobs\", \"column\", \"last_failed_at\", \"timestamp with time zone\", -1, \"\", \"\", false, \"-\", null]"
+    ]
+  ],
+  "20260206200552": [
+    [],
+    [
+      "[\"dead_letter_jobs\", \"column\", \"context\", \"text\", -1, \"\", \"\", true, \"\\\"default\\\"\", null]",
+      "[\"dead_letter_jobs\", \"column\", \"created_at\", \"timestamp with time zone\", -1, \"\", \"\", true, \"-\", null]",
+      "[\"dead_letter_jobs\", \"column\", \"error_count\", \"integer\", -1, \"\", \"\", true, \"-\", null]",
+      "[\"dead_letter_jobs\", \"column\", \"failed_at\", \"timestamp with time zone\", -1, \"\", \"\", true, \"-\", \"now()\"]",
+      "[\"dead_letter_jobs\", \"column\", \"id\", \"uuid\", -1, \"\", \"\", true, \"-\", \"gen_random_uuid()\"]",
+      "[\"dead_letter_jobs\", \"column\", \"last_error_message\", \"text\", -1, \"\", \"\", false, \"\\\"default\\\"\", null]",
+      "[\"dead_letter_jobs\", \"column\", \"name\", \"text\", -1, \"\", \"\", true, \"\\\"default\\\"\", null]",
+      "[\"dead_letter_jobs\", \"column\", \"original_job_id\", \"uuid\", -1, \"\", \"\", true, \"-\", null]",
+      "[\"dead_letter_jobs\", \"column\", \"payload\", \"jsonb\", -1, \"\", \"\", true, \"-\", null]",
+      "[\"dead_letter_jobs\", \"column\", \"priority\", \"integer\", -1, \"\", \"\", true, \"-\", null]",
+      "[\"dead_letter_jobs\", \"constraint\", \"dead_letter_jobs_pkey\", \"PRIMARY KEY (id)\", true]",
+      "[\"dead_letter_jobs\", \"index\", \"CREATE UNIQUE INDEX dead_letter_jobs_pkey ON public.dead_letter_jobs USING btree (id)\", true, true, true, true]",
+      "[\"public\", \"dead_letter_jobs\", \"r\", \"p\"]"
+    ]
+  ],
+  "20260703120000": [
+    [],
+    [
+      "[\"jobs\", \"index\", \"CREATE INDEX idx_jobs_fetch_next ON public.jobs USING btree (priority DESC, run_at, created_at)\", true, true, false, false]"
+    ]
+  ],
+  "20261107120000": [
+    [],
+    [
+      "[\"jobs\", \"constraint\", \"jobs_lock_pair_check\", \"CHECK (((locked_by IS NULL) = (locked_at IS NULL))) NOT VALID\", false]"
+    ]
+  ],
+  "20261107120001": [
+    [
+      "[\"jobs\", \"constraint\", \"jobs_lock_pair_check\", \"CHECK (((locked_by IS NULL) = (locked_at IS NULL))) NOT VALID\", false]"
+    ],
+    [
+      "[\"jobs\", \"constraint\", \"jobs_lock_pair_check\", \"CHECK (((locked_by IS NULL) = (locked_at IS NULL)))\", true]"
+    ]
+  ],
+  "20261110120000": [
+    [],
+    [
+      "[\"cron_pauses\", \"column\", \"name\", \"text\", -1, \"\", \"\", true, \"\\\"default\\\"\", null]",
+      "[\"cron_pauses\", \"column\", \"paused_at\", \"timestamp with time zone\", -1, \"\", \"\", true, \"-\", \"clock_timestamp()\"]",
+      "[\"cron_pauses\", \"column\", \"paused_until\", \"timestamp with time zone\", -1, \"\", \"\", true, \"-\", null]",
+      "[\"cron_pauses\", \"constraint\", \"cron_pauses_pkey\", \"PRIMARY KEY (name)\", true]",
+      "[\"cron_pauses\", \"index\", \"CREATE UNIQUE INDEX cron_pauses_pkey ON public.cron_pauses USING btree (name)\", true, true, true, true]",
+      "[\"public\", \"cron_pauses\", \"r\", \"p\"]"
+    ]
+  ],
+  "20261219120000": [
+    [],
+    [
+      "[\"sessions\", \"column\", \"flash_message\", \"text\", -1, \"\", \"\", false, \"\\\"default\\\"\", null]",
+      "[\"sessions\", \"column\", \"flash_type\", \"text\", -1, \"\", \"\", false, \"\\\"default\\\"\", null]",
+      "[\"sessions\", \"column\", \"user_id\", \"uuid\", -1, \"\", \"\", false, \"-\", null]",
+      "[\"sessions\", \"constraint\", \"sessions_user_id_not_nil\", \"CHECK (((user_id IS NULL) OR (user_id <> '00000000-0000-0000-0000-000000000000'::uuid)))\", true]"
+    ]
+  ]
+}

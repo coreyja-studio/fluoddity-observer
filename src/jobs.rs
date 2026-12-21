@@ -147,8 +147,9 @@ mod tests {
 
     use super::*;
 
-    #[sqlx::test]
+    #[sqlx::test(migrations = false)]
     async fn migrated_worker_claims_a_queued_job(pool: PgPool) {
+        crate::migration_adoption::migrate(&pool).await.unwrap();
         let mode = crate::auth::OauthMode::Loopback {
             callback_url: "http://127.0.0.1:4601/admin/oauth/callback".into(),
         };

@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -20,6 +20,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
+          --tmpfs /var/lib/postgresql/data
           --health-cmd "pg_isready -U postgres"
           --health-interval 10s
           --health-timeout 5s
@@ -37,14 +38,30 @@ jobs:
       - name: Install SQLx CLI
         run: cargo install sqlx-cli --version 0.9.0 --locked --no-default-features --features rustls,postgres,sqlx-toml
 
-      - name: Run Migrations
-        run: sqlx migrate run
+      - name: Install pinned cja-cli
+        run: |
+          rev=4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07
+          grep -E "^cja = .*rev = \"$rev\"" Cargo.toml
+          test "$(grep -Ec "^cja-secret = .*rev = \"$rev\"" Cargo.toml)" = 2
+          cargo install --locked --root "$RUNNER_TEMP/cja" --git https://github.com/coreyja/cja --rev "$rev" cja-cli
+          cargo install --root "$RUNNER_TEMP/cja" --list | grep '^cja-cli ' | grep -F "${rev:0:7}"
+          echo "$RUNNER_TEMP/cja/bin" >> "$GITHUB_PATH"
+
+      - name: Run migrations
+        run: cja migrate run
+
+      - name: Verify migrations and schema contract
+        run: |
+          out=$(cja migrate status)
+          printf '%s\n' "$out"
+          grep -E '^[[:space:]]*pending: 0$' <<<"$out"
+          grep -E '^schema contract: OK$' <<<"$out"
 
       - name: "Check committed `.sqlx` files. If this fails, run `cargo sqlx prepare -- --all-targets` locally and commit the results"
         run: cargo sqlx prepare --check -- --all-targets
 
       # `#[sqlx::test]` creates its own databases from DATABASE_URL and
-      # applies ./migrations itself. Macros compile from the offline cache
+      # calls migration_adoption::migrate. Macros compile from the offline cache
       # (prepared with --all-targets, so test-only queries are covered).
       - name: Run tests
         run: cargo test --workspace --all-targets

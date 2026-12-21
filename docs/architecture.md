@@ -149,5 +149,4 @@ cannot filter by mention. Bot crons only register when `PCG_BOT_HANDLE` /
 The `fluoddity` service runs on attic. `.github/workflows/attic.yml` builds
 the image; a separate infra digest pin deploys it. CI checks fmt, clippy
 (`-D warnings`), SQLx prepare, tests, cargo-deny, a Docker build, and PR titles.
-Vendored cja migrations use `2026…` filenames; app migrations keep the `00NN_`
-sequence. SQLx applies later app versions out of order on existing databases.
+Boot checks the legacy v8 jobs baseline before running the combined gallery and cja migrations. Gallery files keep the `00NN_` sequence with v8 retired. The pinned cja CLI supplies framework migrations in CI.
