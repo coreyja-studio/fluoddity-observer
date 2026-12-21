@@ -411,8 +411,9 @@ mod tests {
         )
     }
 
-    #[sqlx::test]
+    #[sqlx::test(migrations = false)]
     async fn import_then_load_roundtrips(pool: PgPool) {
+        crate::migration_adoption::migrate(&pool).await.unwrap();
         let dir = std::env::temp_dir().join(format!("pcg-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (meta_path, cat_path) = write_fixtures(&dir);
@@ -450,8 +451,9 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    #[sqlx::test]
+    #[sqlx::test(migrations = false)]
     async fn load_catalog_excludes_removed_specimens(pool: PgPool) {
+        crate::migration_adoption::migrate(&pool).await.unwrap();
         sqlx::query!(
             "INSERT INTO gallery_meta
                  (only_row, artist_handle, artist_did, artist_name,
@@ -493,8 +495,9 @@ mod tests {
         assert_eq!(removed[0].label(), "Jellyfish!");
     }
 
-    #[sqlx::test]
+    #[sqlx::test(migrations = false)]
     async fn restore_round_trips(pool: PgPool) {
+        crate::migration_adoption::migrate(&pool).await.unwrap();
         sqlx::query!(
             "INSERT INTO gallery_meta
                  (only_row, artist_handle, artist_did, artist_name,

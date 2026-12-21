@@ -138,6 +138,10 @@ a dead-letter queue.
 
 ```bash
 createdb paperclips_gallery
+# PostgreSQL 17. On an existing dev DB boot once with cargo run before using the CLI.
+cargo install --locked --git https://github.com/coreyja/cja --rev 4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07 cja-cli
+cja migrate run           # fresh databases and CI
+cja migrate status        # expect pending 0 and schema contract OK
 cargo run -- import       # seed from metadata.jsonl + catalog.json (migrations run on boot)
 cargo run                 # serve on :4601
 ```
@@ -180,8 +184,8 @@ loopback client (reach the site via `127.0.0.1`).
 GitHub Actions: fmt, clippy (`-D warnings`), SQLx prepare-check + tests
 against a Postgres service, cargo-deny, conventional-commit PR titles, and
 a Docker build and a `ready` aggregator. The attic workflow builds the image;
-Corey deploys via a separate infra image digest pin. When queries change, run
-SQLx CLI 0.9 `cargo sqlx prepare -- --all-targets` and commit `.sqlx`.
+Corey deploys via a separate infra image digest pin. When queries change,
+use SQLx CLI 0.9 for query metadata. Run `cargo sqlx prepare -- --all-targets` and commit `.sqlx`.
 
 ### Secrets on attic
 

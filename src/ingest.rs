@@ -236,8 +236,9 @@ mod tests {
         );
     }
 
-    #[sqlx::test]
+    #[sqlx::test(migrations = false)]
     async fn poll_inserts_only_new_specimens(pool: PgPool) {
+        crate::migration_adoption::migrate(&pool).await.unwrap();
         sqlx::query!(
             "INSERT INTO gallery_meta
                  (only_row, artist_handle, artist_did, artist_name,
@@ -296,8 +297,9 @@ mod tests {
         assert_eq!(stills.images.len(), 2);
     }
 
-    #[sqlx::test]
+    #[sqlx::test(migrations = false)]
     async fn poll_does_not_resurrect_removed_specimen(pool: PgPool) {
+        crate::migration_adoption::migrate(&pool).await.unwrap();
         sqlx::query!(
             "INSERT INTO gallery_meta
                  (only_row, artist_handle, artist_did, artist_name,

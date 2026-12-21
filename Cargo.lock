@@ -330,6 +330,7 @@ checksum = "9963ff19f40c6102c76756ef0a46004c0d58957d87259fc9208ff8441c12ab96"
 dependencies = [
  "axum",
  "axum-core",
+ "axum-macros",
  "bytes",
  "cookie",
  "form_urlencoded",
@@ -338,6 +339,7 @@ dependencies = [
  "http-body",
  "http-body-util",
  "mime",
+ "percent-encoding",
  "pin-project-lite",
  "rustversion",
  "serde_core",
@@ -346,6 +348,17 @@ dependencies = [
  "tower-layer",
  "tower-service",
  "tracing",
+]
+
+[[package]]
+name = "axum-macros"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7aa268c23bfbbd2c4363b9cd302a4f504fb2a9dfe7e3451d66f35dd392e20aca"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.118",
 ]
 
 [[package]]
@@ -615,11 +628,13 @@ dependencies = [
 [[package]]
 name = "cja"
 version = "0.0.1"
-source = "git+https://github.com/coreyja/cja?rev=562bc836b0e8b0531742477b5fecb02bfe1e743f#562bc836b0e8b0531742477b5fecb02bfe1e743f"
+source = "git+https://github.com/coreyja/cja?rev=4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07#4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07"
 dependencies = [
  "async-trait",
  "axum",
+ "axum-extra",
  "base64 0.23.1",
+ "cja-macros",
  "color-eyre",
  "croner",
  "eyes-subscriber",
@@ -638,6 +653,7 @@ dependencies = [
  "percent-encoding",
  "prost",
  "reqwest 0.12.28",
+ "ring",
  "rustls",
  "rustls-platform-verifier",
  "serde",
@@ -659,9 +675,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cja-macros"
+version = "0.0.1"
+source = "git+https://github.com/coreyja/cja?rev=4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07#4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.118",
+]
+
+[[package]]
 name = "cja-secret"
 version = "0.0.1"
-source = "git+https://github.com/coreyja/cja?rev=562bc836b0e8b0531742477b5fecb02bfe1e743f#562bc836b0e8b0531742477b5fecb02bfe1e743f"
+source = "git+https://github.com/coreyja/cja?rev=4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07#4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07"
 dependencies = [
  "cja",
  "cja-secret-macros",
@@ -676,7 +702,7 @@ dependencies = [
 [[package]]
 name = "cja-secret-macros"
 version = "0.0.1"
-source = "git+https://github.com/coreyja/cja?rev=562bc836b0e8b0531742477b5fecb02bfe1e743f#562bc836b0e8b0531742477b5fecb02bfe1e743f"
+source = "git+https://github.com/coreyja/cja?rev=4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07#4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -686,7 +712,7 @@ dependencies = [
 [[package]]
 name = "cja-tailnet"
 version = "0.0.1"
-source = "git+https://github.com/coreyja/cja?rev=562bc836b0e8b0531742477b5fecb02bfe1e743f#562bc836b0e8b0531742477b5fecb02bfe1e743f"
+source = "git+https://github.com/coreyja/cja?rev=4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07#4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07"
 dependencies = [
  "reqwest 0.13.5",
  "rustls",
@@ -4163,7 +4189,7 @@ dependencies = [
 [[package]]
 name = "setec"
 version = "0.0.1"
-source = "git+https://github.com/coreyja/cja?rev=562bc836b0e8b0531742477b5fecb02bfe1e743f#562bc836b0e8b0531742477b5fecb02bfe1e743f"
+source = "git+https://github.com/coreyja/cja?rev=4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07#4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07"
 dependencies = [
  "base64 0.23.1",
  "bytes",

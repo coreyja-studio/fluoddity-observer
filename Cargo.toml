@@ -15,8 +15,8 @@ atrium-xrpc = "0.12"
 axum = { version = "0.8", features = ["multipart"] }
 axum-extra = { version = "0.10", features = ["cookie", "form"] }
 base64 = "0.22"
-cja = { git = "https://github.com/coreyja/cja", rev = "562bc836b0e8b0531742477b5fecb02bfe1e743f" }
-cja-secret = { git = "https://github.com/coreyja/cja", rev = "562bc836b0e8b0531742477b5fecb02bfe1e743f", features = ["tailnet"] }
+cja = { git = "https://github.com/coreyja/cja", rev = "4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07" }
+cja-secret = { git = "https://github.com/coreyja/cja", rev = "4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07", features = ["tailnet"] }
 elliptic-curve = { version = "0.13", features = ["jwk", "pem", "std"] }
 jose-jwk = "0.1"
 maud = { version = "0.27", features = ["axum"] }
@@ -37,5 +37,5 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 futures-util = { version = "0.3.32", default-features = false }
 
 [dev-dependencies]
-cja-secret = { git = "https://github.com/coreyja/cja", rev = "562bc836b0e8b0531742477b5fecb02bfe1e743f", features = ["testing"] }
+cja-secret = { git = "https://github.com/coreyja/cja", rev = "4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07", features = ["testing"] }
 tower = { version = "0.5", features = ["util"] }
