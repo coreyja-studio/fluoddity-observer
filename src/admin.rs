@@ -868,3 +868,34 @@ mod tests {
         assert_eq!(parse_thread_url("https://example.com/nope"), None);
     }
 }
+
+#[cfg(test)]
+mod proptests {
+    use super::parse_thread_url;
+    use proptest::prelude::*;
+
+    proptest! {
+        /// Web post URLs (with any query/fragment/trailing path) and post
+        /// at-uris both parse back to the (author, rkey) they were built from.
+        #[test]
+        fn thread_urls_round_trip(
+            author in "[a-z0-9.:-]{1,24}",
+            rkey in "[a-z0-9]{1,13}",
+            suffix in prop::sample::select(vec!["", "/", "?ref=x", "#top", "/quotes"]),
+            scheme in prop::sample::select(vec!["https", "http"]),
+        ) {
+            let expected = Some((author.clone(), rkey.clone()));
+            let web = format!("{scheme}://bsky.app/profile/{author}/post/{rkey}{suffix}");
+            prop_assert_eq!(parse_thread_url(&web), expected.clone());
+            let at = format!("at://{author}/app.bsky.feed.post/{rkey}");
+            prop_assert_eq!(parse_thread_url(&at), expected);
+        }
+
+        /// at-uris for any other collection (likes, reposts, …) are refused.
+        #[test]
+        fn non_post_at_uris_are_refused(author in "[a-z0-9.:]{1,24}", collection in "[a-z.]{1,24}", rkey in "[a-z0-9]{1,13}") {
+            prop_assume!(collection != "app.bsky.feed.post");
+            prop_assert_eq!(parse_thread_url(&format!("at://{author}/{collection}/{rkey}")), None);
+        }
+    }
+}

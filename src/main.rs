@@ -37,6 +37,7 @@ use sqlx::PgPool;
 use std::sync::Arc as StdArc;
 use tower_http::services::ServeDir;
 
+/// Where specimen media is served from (`PCG_MEDIA_MODE`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MediaMode {
     /// Serve mp4s from the local archive directory under /media, falling
@@ -46,12 +47,17 @@ pub enum MediaMode {
     Cdn,
 }
 
+/// Shared state for every handler, job, and cron task. Cheap to clone.
 #[derive(Clone)]
 pub struct AppState {
+    /// Postgres pool; the database is the source of truth.
     pub pool: PgPool,
+    /// Where media is served from.
     pub media_mode: MediaMode,
     /// Pull-zone base URL in front of the vault; `None` = Bluesky CDN only.
     pub media_base: Option<String>,
+    /// Public origin (`PCG_PUBLIC_URL`). Set in hosted mode: it selects the
+    /// confidential OAuth client and enables the Eyes homepage monitor.
     pub public_url: Option<String>,
     /// Vault upload credentials — the masters upload needs them; serving
     /// doesn't.
@@ -60,10 +66,15 @@ pub struct AppState {
     /// the mention/weekly jobs and crons are disabled. The job handlers
     /// read it from here, not from env at execution time.
     pub bot: Option<StdArc<bot::BotConfig>>,
+    /// Shared outbound HTTP client.
     pub http: reqwest::Client,
+    /// atproto OAuth client for the identity-only admin sign-in.
     pub oauth: StdArc<auth::AtriumOAuthClient>,
+    /// How this deployment identifies itself to authorization servers.
     pub oauth_mode: StdArc<auth::OauthMode>,
+    /// Live Bluesky thread fetcher (TTL-cached) behind thread rooms.
     pub threads: StdArc<threads::ThreadFetcher>,
+    /// Key for signed/private cookies.
     pub cookie_key: cja::server::cookies::CookieKey,
 }
 
@@ -98,8 +109,11 @@ type SharedState = AppState;
 
 /// Per-request rendering context: a fresh catalog snapshot plus media config.
 pub struct Ctx {
+    /// The catalog snapshot loaded for this request.
     pub catalog: Catalog,
+    /// Copied from [`AppState::media_mode`].
     pub media_mode: MediaMode,
+    /// Copied from [`AppState::media_base`].
     pub media_base: Option<String>,
 }
 
@@ -175,11 +189,14 @@ impl Ctx {
 
 /// A registered thread room joined with its live thread data.
 pub struct HungRoom {
+    /// The registry row (author, rkey, curated title).
     pub row: db::ThreadRoomRow,
+    /// The fetched thread content.
     pub room: StdArc<threads::ThreadRoom>,
 }
 
 impl HungRoom {
+    /// Whether the room's thread was authored by `did`.
     pub fn is_by(&self, did: &str) -> bool {
         self.row.author_did == did
     }

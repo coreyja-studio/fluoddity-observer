@@ -39,3 +39,4 @@ futures-util = { version = "0.3.32", default-features = false }
 [dev-dependencies]
 cja-secret = { git = "https://github.com/coreyja/cja", rev = "4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07", features = ["testing"] }
 tower = { version = "0.5", features = ["util"] }
+proptest = "1"

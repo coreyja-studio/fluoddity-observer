@@ -533,3 +533,56 @@ mod tests {
         assert_eq!(archive.neighbors("missing"), (None, None));
     }
 }
+
+#[cfg(test)]
+mod proptests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        /// Slugs are lowercase ASCII alphanumerics joined by single dashes,
+        /// never dash-led or dash-trailed, and slugifying is idempotent.
+        #[test]
+        fn slugify_shape_and_idempotence(text in "\\PC{0,40}") {
+            let slug = slugify(&text);
+            prop_assert!(slug.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'));
+            prop_assert!(!slug.starts_with('-') && !slug.ends_with('-') && !slug.contains("--"));
+            prop_assert_eq!(slugify(&slug), slug);
+        }
+
+        /// Hashtags come out as distinct, non-empty slugs, each traceable to a
+        /// `#word` in the text.
+        #[test]
+        fn extract_hashtags_are_distinct_slugs(words in prop::collection::vec("#?[A-Za-z0-9 _-]{0,8}", 0..10)) {
+            let text = words.join(" ");
+            let tags = extract_hashtags(&text);
+            for (i, tag) in tags.iter().enumerate() {
+                prop_assert!(!tag.is_empty());
+                prop_assert_eq!(&slugify(tag), tag);
+                prop_assert!(!tags[..i].contains(tag), "duplicate {}", tag);
+                let from_text = text
+                    .split_whitespace()
+                    .filter_map(|w| w.strip_prefix('#'))
+                    .any(|raw| slugify(raw) == *tag);
+                prop_assert!(from_text);
+            }
+        }
+
+        /// Short text passes through trimmed; long text is cut to whole
+        /// leading words that fit in `max`, followed by one ellipsis.
+        #[test]
+        fn ellipsize_keeps_whole_leading_words(text in "[a-z ]{0,80}", max in 1usize..40) {
+            let out = ellipsize(&text, max);
+            let trimmed = text.trim();
+            if trimmed.chars().count() <= max {
+                prop_assert_eq!(out, trimmed);
+            } else {
+                let body = out.strip_suffix('…').expect("ellipsis appended");
+                prop_assert!(body.chars().count() <= max);
+                let words: Vec<&str> = trimmed.split_whitespace().collect();
+                let kept: Vec<&str> = body.split_whitespace().collect();
+                prop_assert_eq!(&words[..kept.len()], &kept[..]);
+            }
+        }
+    }
+}
