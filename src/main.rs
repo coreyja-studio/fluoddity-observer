@@ -83,15 +83,6 @@ impl cja::app_state::AppState for AppState {
     fn eyes_base_url(&self) -> Option<&str> {
         self.public_url.as_deref()
     }
-
-    fn eyes_http_monitors(&self) -> Vec<cja::app_state::HttpMonitor> {
-        self.public_url.as_ref().map_or_else(Vec::new, |_| {
-            vec![
-                cja::app_state::HttpMonitor::new("homepage", "/")
-                    .method(cja::app_state::HttpMethod::Get),
-            ]
-        })
-    }
 }
 
 type SharedState = AppState;

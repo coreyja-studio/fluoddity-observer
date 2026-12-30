@@ -113,9 +113,9 @@ blessing, and deleted on his word like everything else.
 ## Background work
 
 The single `serve` process sends complete Eyes and PostHog boot manifests from
-the same job and cron registry. `PCG_PUBLIC_URL` adds the `homepage` HTTP monitor
-to both. Blink reads the `cja_manifest` PostHog event and cja OTLP logs while
-Eyes continues to monitor the app during the shadow week.
+the same job and cron registry. Blink reads the `cja_manifest` PostHog event and
+cja OTLP logs. The manifest deliberately declares no HTTP monitor: a slow or down
+homepage should not alert anyone. Cron and job checks still apply.
 
 `cron.rs` registers tickers on the cja cron worker; each tick enqueues a
 durable job (`jobs.rs`) with retries and a dead-letter queue, so a slow poll
