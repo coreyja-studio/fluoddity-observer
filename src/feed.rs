@@ -179,3 +179,32 @@ mod tests {
         assert!(map.contains("https://fluoddity.example/room/guest.test/3mroom"));
     }
 }
+
+#[cfg(test)]
+mod proptests {
+    use super::xml_escape;
+    use proptest::prelude::*;
+
+    fn unescape(s: &str) -> String {
+        s.replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&apos;", "'")
+            .replace("&amp;", "&")
+    }
+
+    proptest! {
+        /// Escaped text carries no raw markup characters, every `&` starts
+        /// one of the five entities, and unescaping restores the input.
+        #[test]
+        fn xml_escape_round_trips(text in "[a-z<>&\"' ;]{0,40}|\\PC{0,20}") {
+            let escaped = xml_escape(&text);
+            prop_assert!(!escaped.contains(['<', '>', '"', '\'']));
+            for (i, _) in escaped.match_indices('&') {
+                let rest = &escaped[i..];
+                prop_assert!(["&amp;", "&lt;", "&gt;", "&quot;", "&apos;"].iter().any(|e| rest.starts_with(e)));
+            }
+            prop_assert_eq!(unescape(&escaped), text);
+        }
+    }
+}
