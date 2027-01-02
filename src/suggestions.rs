@@ -426,7 +426,7 @@ mod tests {
 
     #[sqlx::test(migrations = false)]
     async fn harvest_files_queue_and_artist_tags_directly(pool: PgPool) {
-        crate::migration_adoption::migrate(&pool).await.unwrap();
+        crate::db::migrate(&pool).await.unwrap();
         sqlx::query!(
             "INSERT INTO gallery_meta
                  (only_row, artist_handle, artist_did, artist_name,
@@ -499,7 +499,7 @@ mod tests {
 
     #[sqlx::test(migrations = false)]
     async fn room_suggestions_file_once_and_hang_on_approval(pool: PgPool) {
-        crate::migration_adoption::migrate(&pool).await.unwrap();
+        crate::db::migrate(&pool).await.unwrap();
         // The curator roster is needed for thread_rooms.added_by.
         sqlx::query!(
             "INSERT INTO curators (did, handle, role) VALUES ('did:plc:curator', 'corey.test', 'curator')"
@@ -545,7 +545,7 @@ mod tests {
 
     #[sqlx::test(migrations = false)]
     async fn approve_places_tag_with_community_credit(pool: PgPool) {
-        crate::migration_adoption::migrate(&pool).await.unwrap();
+        crate::db::migrate(&pool).await.unwrap();
         sqlx::query!(
             "INSERT INTO specimens (rkey, cid, caption, collected_on, url)
              VALUES ('3ma', 'bafy-a', 'Jellyfish!', '2026-06-04', 'https://x')"

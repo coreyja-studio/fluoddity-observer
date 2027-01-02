@@ -9,9 +9,9 @@ to the artist. `docs/architecture.md` maps the system.
 
 ```bash
 createdb paperclips_gallery      # once; .mise.toml supplies DATABASE_URL
-# PostgreSQL 17. On an existing dev DB boot once with cargo run before using the CLI.
+# PostgreSQL 17, matching CI.
 cargo install --locked --git https://github.com/coreyja/cja --rev 4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07 cja-cli
-cja migrate run           # fresh databases and CI
+cja migrate run           # gallery + cja migrations
 cja migrate status        # expect pending 0 and schema contract OK
 cargo run -- import              # seed from metadata.jsonl + catalog.json (idempotent)
 cargo run                        # serve on :4601 (migrations run on boot)
@@ -44,7 +44,7 @@ Other subcommands: `ingest-once`, `harvest-once`, `pull-media`,
   join their own ephemeral tailnet node; expect a transient `fluoddity-N`
   node name — verify by its `tag:attic-fluoddity` Tailscale tag, not the
   hostname.
-- **Framework migrations** come from pinned cja. Boot and SQLx tests run the adoption check before the combined migrator. Keep the CI CLI pin in sync.
+- **Framework migrations** come from pinned cja. Boot and SQLx tests run them with the gallery's through `db::migrate`. Keep the CI CLI pin in sync.
 - Env vars load through **mise** (`.mise.toml`); there is no `.env`.
 
 ## Invariants — do not break these
