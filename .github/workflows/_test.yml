@@ -61,7 +61,7 @@ jobs:
         run: cargo sqlx prepare --check -- --all-targets
 
       # `#[sqlx::test]` creates its own databases from DATABASE_URL and
-      # calls migration_adoption::migrate. Macros compile from the offline cache
+      # calls db::migrate. Macros compile from the offline cache
       # (prepared with --all-targets, so test-only queries are covered).
       - name: Run tests
         run: cargo test --workspace --all-targets

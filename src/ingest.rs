@@ -238,7 +238,7 @@ mod tests {
 
     #[sqlx::test(migrations = false)]
     async fn poll_inserts_only_new_specimens(pool: PgPool) {
-        crate::migration_adoption::migrate(&pool).await.unwrap();
+        crate::db::migrate(&pool).await.unwrap();
         sqlx::query!(
             "INSERT INTO gallery_meta
                  (only_row, artist_handle, artist_did, artist_name,
@@ -299,7 +299,7 @@ mod tests {
 
     #[sqlx::test(migrations = false)]
     async fn poll_does_not_resurrect_removed_specimen(pool: PgPool) {
-        crate::migration_adoption::migrate(&pool).await.unwrap();
+        crate::db::migrate(&pool).await.unwrap();
         sqlx::query!(
             "INSERT INTO gallery_meta
                  (only_row, artist_handle, artist_did, artist_name,

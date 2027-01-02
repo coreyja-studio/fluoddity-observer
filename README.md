@@ -138,9 +138,9 @@ a dead-letter queue.
 
 ```bash
 createdb paperclips_gallery
-# PostgreSQL 17. On an existing dev DB boot once with cargo run before using the CLI.
+# PostgreSQL 17, matching CI.
 cargo install --locked --git https://github.com/coreyja/cja --rev 4b5b3a28bdb1da6e4dea3248af6ee0f52b22bb07 cja-cli
-cja migrate run           # fresh databases and CI
+cja migrate run           # gallery + cja migrations
 cja migrate status        # expect pending 0 and schema contract OK
 cargo run -- import       # seed from metadata.jsonl + catalog.json (migrations run on boot)
 cargo run                 # serve on :4601

@@ -15,7 +15,6 @@ mod feed;
 mod ingest;
 mod jobs;
 mod margin_notes;
-mod migration_adoption;
 mod observability;
 mod secrets;
 mod storage;
@@ -283,7 +282,7 @@ async fn run_command() -> anyhow::Result<()> {
             .map_err(|_| anyhow::anyhow!("DATABASE_URL must be set (see .mise.toml)"))?,
     };
     let pool = PgPool::connect(&database_url).await?;
-    migration_adoption::migrate(&pool).await?;
+    db::migrate(&pool).await?;
 
     let values = values.as_ref();
     match std::env::args().nth(1).as_deref() {

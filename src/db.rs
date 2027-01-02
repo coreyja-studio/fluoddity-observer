@@ -14,6 +14,13 @@ use crate::catalog::{
     Tag, ellipsize, pretty_date,
 };
 
+/// Apply the gallery's and cja's migrations as one set. Boot and DB tests share this path.
+pub async fn migrate(pool: &PgPool) -> anyhow::Result<()> {
+    cja::db::migrate_all(pool, &sqlx::migrate!())
+        .await
+        .map_err(crate::to_anyhow)
+}
+
 /// Load the full catalog (archive + editorial layer) from the database.
 ///
 /// The whole dataset is a few hundred rows, so each request assembles a fresh
@@ -412,8 +419,58 @@ mod tests {
     }
 
     #[sqlx::test(migrations = false)]
+    async fn fresh_database_migrates_fully_and_rerun_is_a_noop(pool: PgPool) {
+        async fn ledger_rows(pool: &PgPool) -> Vec<String> {
+            sqlx::query_scalar(
+                "SELECT row_to_json(m)::text FROM _sqlx_migrations m ORDER BY version",
+            )
+            .fetch_all(pool)
+            .await
+            .unwrap()
+        }
+
+        migrate(&pool).await.unwrap();
+
+        let expected: Vec<(i64, String, bool, Vec<u8>)> =
+            cja::db::combined_migrator(&sqlx::migrate!())
+                .unwrap()
+                .iter()
+                .filter(|m| !m.migration_type.is_down_migration())
+                .map(|m| {
+                    (
+                        m.version,
+                        m.description.to_string(),
+                        true,
+                        m.checksum.to_vec(),
+                    )
+                })
+                .collect();
+        let applied: Vec<(i64, String, bool, Vec<u8>)> = sqlx::query_as(
+            "SELECT version, description, success, checksum
+             FROM _sqlx_migrations ORDER BY version",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+        assert_eq!(applied, expected);
+        // One version from each source, so neither set can go missing from both sides.
+        for version in [1, 20_261_219_120_000] {
+            assert!(
+                applied.iter().any(|row| row.0 == version),
+                "migration {version} was not applied"
+            );
+        }
+        cja::db::check_schema(&pool).await.unwrap();
+
+        // Whole rows include installed_on, so a re-applied migration would show up.
+        let before = ledger_rows(&pool).await;
+        migrate(&pool).await.unwrap();
+        assert_eq!(ledger_rows(&pool).await, before);
+    }
+
+    #[sqlx::test(migrations = false)]
     async fn import_then_load_roundtrips(pool: PgPool) {
-        crate::migration_adoption::migrate(&pool).await.unwrap();
+        migrate(&pool).await.unwrap();
         let dir = std::env::temp_dir().join(format!("pcg-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (meta_path, cat_path) = write_fixtures(&dir);
@@ -453,7 +510,7 @@ mod tests {
 
     #[sqlx::test(migrations = false)]
     async fn load_catalog_excludes_removed_specimens(pool: PgPool) {
-        crate::migration_adoption::migrate(&pool).await.unwrap();
+        migrate(&pool).await.unwrap();
         sqlx::query!(
             "INSERT INTO gallery_meta
                  (only_row, artist_handle, artist_did, artist_name,
@@ -497,7 +554,7 @@ mod tests {
 
     #[sqlx::test(migrations = false)]
     async fn restore_round_trips(pool: PgPool) {
-        crate::migration_adoption::migrate(&pool).await.unwrap();
+        migrate(&pool).await.unwrap();
         sqlx::query!(
             "INSERT INTO gallery_meta
                  (only_row, artist_handle, artist_did, artist_name,
